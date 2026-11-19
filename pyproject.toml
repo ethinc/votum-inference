@@ -1,0 +1,27 @@
+[project]
+name = "nizpertus"
+version = "0.1.0"
+description = "Inference engine for Votum-E4B-bidir on the Decision Index"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "torch==2.14.1",
+    "transformers==5.17.0",
+    "peft==0.21.2",
+    "accelerate==1.15.0",
+    "safetensors==0.8.0",
+    "huggingface-hub==1.33.0",
+    "tyro==1.0.16",
+    "tqdm==4.70.1",
+    "decision-index @ git+https://github.com/apolinario/decision-index",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nizpertus"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
