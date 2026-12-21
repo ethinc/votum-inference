@@ -26,6 +26,7 @@ import torch
 from decision_index.engines import Engine as KitEngine
 from decision_index.engines import Unsupported
 
+from nizpertus import linear_tree
 from nizpertus.readout import (
     FLEX,
     Question,
@@ -98,6 +99,7 @@ class Engine(KitEngine, Readout):
         bidirectional=None,
         pack=None,
         compile=None,
+        linear_closed=None,
         **options,
     ):
         super().__init__(**options)
@@ -134,6 +136,10 @@ class Engine(KitEngine, Readout):
             mode = "default" if flag(mode) else "none"  # true/false; anything else raises
         self.compile = None if mode == "none" else mode
         self._read_config()
+        # `--option linear_closed=`: linear-attention layers read a question of at most that many
+        # tokens, its options' included, in closed form (`linear_tree`'s closed subtrees).
+        if linear_closed is not None:
+            self.linear_closed = int(linear_closed)
         limit = self.position_limit
         self.max_tokens = min(filter(None, (limit, max_tokens and int(max_tokens))), default=None)
         self.chat_template = chat_template and getattr(self.tok, "chat_template", None) is not None
@@ -164,12 +170,32 @@ class Engine(KitEngine, Readout):
             "temperatures": self.temperatures,
             "adapter_scale": self.adapter_scale,
             "bidirectional": self.bidirectional,
+            "bidirectional_layers": self.both_ways,
             "dtype": str(self.dtype).removeprefix("torch."),
             "attn_implementation": attn,
             "packed": self.pack,
             "compiled": self.compile,
             "context_limit_tokens": self.max_tokens,
             "chat_template": self.chat_template,
+            "chat_template_options": Readout.TEMPLATE_OPTIONS if self.chat_template else None,
+            "linear_attention": None
+            if self.linear_context is None
+            else "the request's tree read branch by branch, each branch's convolution and "
+            f"recurrent state forked from its parent's ({linear_tree.kernel(self.device)} scan"
+            + (
+                f": {linear_tree.fla_source()})"
+                if linear_tree.kernel(self.device) == "fla"
+                else ")"
+            )
+            + (
+                f"; questions of at most {closed} tokens with their options read in closed form"
+                if (
+                    closed := linear_tree.CLOSED_MAX
+                    if self.linear_closed is None
+                    else self.linear_closed
+                )
+                else ""
+            ),
             "reply_end": end,
             "policy": "The kit's transformers-engine prompt; each option scored by the summed "
             "log-probability of its key tokens"
@@ -184,8 +210,14 @@ class Engine(KitEngine, Readout):
             "Questions of a request share their state prefix in one sequence under a tree mask "
             "(with dense masks, a request over the context limit goes one question at a time)"
             + (
-                "; in the full-attention layers the prompt is read both ways: the state sees "
-                "every question's prompt, each question its own, option tokens stay causal. "
+                f"; in the full-attention layers ({self.both_ways}) the prompt is read both "
+                "ways: the state sees every question's prompt, each question its own, option "
+                "tokens stay causal"
+                + (
+                    ", and the linear-attention layers read every token causally. "
+                    if self.linear_context is not None
+                    else ". "
+                )
                 if self.bidirectional
                 else ". "
             )

@@ -1,7 +1,7 @@
 [project]
 name = "nizpertus"
-version = "0.1.0"
-description = "Inference engine for Votum-E4B-bidir on the Decision Index"
+version = "0.2.0"
+description = "Inference engine for Votum-4B-bidir and Votum-E4B-bidir on the Decision Index"
 requires-python = ">=3.10"
 license = "MIT"
 dependencies = [
@@ -13,6 +13,8 @@ dependencies = [
     "huggingface-hub==1.33.0",
     "tyro==1.0.16",
     "tqdm==4.70.1",
+    # The Gated DeltaNet kernel of Qwen3.5's linear-attention layers: the fla copy this package vendors
+    "unsloth-zoo==2026.10.7",
     "decision-index @ git+https://github.com/apolinario/decision-index",
 ]
 
